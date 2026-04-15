@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+.env/
+
+# MATLAB
+*.asv
+*.mex*
+*.mlappinstall
+*.mltbx
+slprj/
+codegen/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# PDF (copyrighted papers, personal reports)
+*.pdf
+
+# OS
+*.lnk
+
+# Output (keep committed PNGs, ignore regenerated ones)
+# *.png  # uncomment to ignore all generated plots
+
+# Temporary
+*.tmp
+*.bak
+*.log

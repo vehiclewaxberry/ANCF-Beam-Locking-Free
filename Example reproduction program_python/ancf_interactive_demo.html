@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>ANCF 梁力学交互演示</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#f5f5f5;--card:#fff;--text:#2c3e50;--text2:#7f8c8d;--border:#e0e0e0;--blue:#378ADD;--blue2:#2668a8;--red:#E24B4A;--green:#27AE60;--orange:#E67E22;--tab-bg:#e8f0fe}
+@media(prefers-color-scheme:dark){:root{--bg:#1a1a2e;--card:#16213e;--text:#ecf0f1;--text2:#bdc3c7;--border:#2c3e50;--tab-bg:#1e3a5f}}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+#app{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:1.5em;text-align:center;margin-bottom:2px}
+.sub{text-align:center;color:var(--text2);font-size:.85em;margin-bottom:16px}
+.tabs{display:flex;gap:4px;margin-bottom:14px;border-bottom:2px solid var(--border)}
+.tb{padding:9px 18px;border:none;background:0 0;color:var(--text2);font-size:.93em;cursor:pointer;border-radius:8px 8px 0 0;transition:.2s}
+.tb:hover{background:var(--tab-bg)}.tb.on{background:var(--blue);color:#fff}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
+canvas{width:100%;height:370px;display:block;border-radius:8px;background:var(--card)}
+.cr{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.cr label{display:flex;align-items:center;gap:5px;font-size:.88em}
+input[type=range]{width:180px;accent-color:var(--blue)}
+input[type=checkbox]{accent-color:var(--blue)}
+.ro{font-family:'Courier New',monospace;font-size:.88em;padding:6px 10px;background:var(--bg);border-radius:6px;line-height:1.7}
+.mb{display:flex;gap:6px;flex-wrap:wrap}
+.md{padding:7px 14px;border:2px solid var(--blue);background:0 0;color:var(--blue);border-radius:6px;cursor:pointer;font-size:.83em;transition:.2s}
+.md:hover,.md.on{background:var(--blue);color:#fff}
+.cb{padding:7px 14px;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:6px;cursor:pointer;font-size:.88em}
+.cb:hover{background:var(--tab-bg)}
+.nb{width:38px;height:34px;border:2px solid var(--blue);background:0 0;color:var(--blue);border-radius:6px;cursor:pointer;font-weight:700;font-size:.93em}
+.nb:hover,.nb.on{background:var(--blue);color:#fff}
+table.it{width:100%;border-collapse:collapse;font-size:.84em;margin-top:6px}
+.it th,.it td{padding:5px 8px;text-align:center;border-bottom:1px solid var(--border)}
+.it th{font-weight:600;background:var(--bg)}
+.eb{color:var(--red);font-weight:700}.eg{color:var(--green);font-weight:700}
+footer{text-align:center;font-size:.76em;color:var(--text2);margin-top:20px;line-height:1.6}
+@media(max-width:800px){.tb{padding:7px 10px;font-size:.82em}input[type=range]{width:120px}canvas{height:260px}}
+</style>
+</head>
+<body>
+<div id="app">
+<h1>ANCF 梁力学交互演示</h1>
+<p class="sub">基于 Nachbagauer et al. (2011) — 平面ANCF梁单元无锁定公式</p>
+<nav class="tabs">
+<button class="tb on" onclick="sw('t1',this)">悬臂梁变形</button>
+<button class="tb" onclick="sw('t2',this)">模态振动</button>
+<button class="tb" onclick="sw('t3',this)">公式对比</button>
+<button class="tb" onclick="sw('t4',this)">柔性摆</button>
+</nav>
+
+<div id="t1" class="tc">
+<div class="card"><canvas id="c1"></canvas></div>
+<div class="card">
+<div class="cr"><label>载荷: <input type="range" id="sl1" min="0" max="100" value="50" oninput="v1.textContent=this.value+'%';d1()"> <span id="v1">50%</span></label></div>
+<div class="cr"><label><input type="checkbox" id="k1r" checked onchange="d1()"> 参考构型</label>
+<label><input type="checkbox" id="k1s" checked onchange="d1()"> 截面线</label>
+<label><input type="checkbox" id="k1c" onchange="d1()"> 弯曲应变色图</label></div>
+<div class="ro" id="r1">末端挠度 u_y = 0.000 m | 末端缩短 u_x = 0.000 m | 最大曲率 κ = 0.000 m⁻¹</div>
+</div></div>
+
+<div id="t2" class="tc" style="display:none">
+<div class="card"><canvas id="c2"></canvas></div>
+<div class="card">
+<div class="cr"><div class="mb">
+<button class="md on" onclick="sM(0,this)">Mode 1</button>
+<button class="md" onclick="sM(1,this)">Mode 2</button>
+<button class="md" onclick="sM(2,this)">Mode 3</button>
+<button class="md" onclick="sM(3,this)">Mode 4</button>
+<button class="md" onclick="sM(4,this)">Mode 5</button>
+<button class="md" onclick="sM(5,this)">Mode 6</button>
+<button class="md" onclick="sM(6,this)">Mode 7</button>
+<button class="md" onclick="sM(7,this)">Mode 8</button>
+<button class="md" onclick="sM(8,this)">Mode 9</button>
+</div></div>
+<div class="cr"><label>速度: <input type="range" id="sl2" min="1" max="100" value="30" oninput="sp2=this.value/30"></label>
+<button class="cb" id="b2p" onclick="pa2=!pa2;this.textContent=pa2?'▶ 播放':'⏸ 暂停'">⏸ 暂停</button></div>
+<div class="ro" id="r2"></div>
+</div></div>
+
+<div id="t3" class="tc" style="display:none">
+<div class="card"><canvas id="c3"></canvas></div>
+<div class="card">
+<div class="cr"><span>单元数 n<sub>e</sub>:</span>
+<div style="display:flex;gap:5px">
+<button class="nb" onclick="sN(1,this)">1</button>
+<button class="nb on" onclick="sN(2,this)">2</button>
+<button class="nb" onclick="sN(4,this)">4</button>
+<button class="nb" onclick="sN(8,this)">8</button>
+</div>
+<span style="margin-left:14px;font-size:.88em">参考值: u<sub>y</sub> = 0.7106 m (Simo & Vu-Quoc 精确解)</span></div>
+<table class="it" id="tb3"></table>
+</div></div>
+
+<div id="t4" class="tc" style="display:none">
+<div class="card"><canvas id="c4"></canvas></div>
+<div class="card"><div class="cr">
+<button class="cb" id="b4" onclick="tgP()">▶ 播放</button>
+<button class="cb" onclick="rsP()">↺ 重置</button>
+<span class="ro" id="r4" style="margin-left:10px">t = 0.000 s</span>
+</div></div></div>
+
+<footer>
+<b>参考文献:</b><br>
+[1] Nachbagauer et al. (2011) "A new locking-free formulation for planar, shear deformable, linear and quadratic beam finite elements based on ANCF"<br>
+<i>Multibody Syst Dyn</i> 26:245–263, DOI: 10.1007/s11044-011-9249-8<br>
+[2] Gerstmayr &amp; Shabana (2006) "Analysis of thin beams and cables using the absolute nodal coordinate formulation" <i>Nonlinear Dyn</i> 45:109–130<br>
+[3] Auricchio, Carotenuto &amp; Reali (2008) "On the geometrically exact beam model" <i>Int J Solids Struct</i> 45:4766–4781<br>
+<span style="font-size:.7em;color:var(--text2)">注: ANCF的RSVQ广义应变(Eq.26-28)与Auricchio(2008)的扩展极分解 F=AΛ 中的参考局部应变向量 a<sup>r</sup> (Eq.33) 具有对应关系: Γ₁↔c₃(轴向), Γ₂↔c₁(剪切), K↔ω₂(弯曲)</span>
+</footer>
+</div>
+
+<script>
+'use strict';
+/* ===== globals ===== */
+var at='t1',aid=null;
+var m2=0,tm2=0,sp2=1,pa2=false;
+var ne3=2;
+var pp,po,prun=false,pt=0,ptr=[];
+
+/* ===== canvas setup ===== */
+function su(id){
+  var c=document.getElementById(id),dpr=devicePixelRatio||1;
+  var w=c.clientWidth,h=c.clientHeight;
+  var nw=w*dpr,nh=h*dpr;
+  if(c.width!==nw||c.height!==nh){c.width=nw;c.height=nh}
+  var ctx=c.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return{ctx:ctx,w:w,h:h};
+}
+
+/* ===== coordinate transform ===== */
+function XF(x0,x1,y0,y1,cw,ch){
+  var W=x1-x0,H=y1-y0,s=Math.min(cw/W,ch/H)*.88;
+  var ox=(cw-W*s)/2-x0*s,oy=(ch+H*s)/2+y0*s;
+  return function(x,y){return[ox+x*s,oy-y*s]};
+}
+
+/* ===== text color from CSS ===== */
+function tc(){return getComputedStyle(document.documentElement).getPropertyValue('--text').trim()||'#2c3e50'}
+
+/* ===== heatmap color ===== */
+function hc(t){
+  t=Math.max(0,Math.min(1,t));
+  var r,g,b;
+  if(t<.33){var f=t/.33;r=52;g=152+f*103|0;b=219-f*180|0}
+  else if(t<.66){var f=(t-.33)/.33;r=52+f*200|0;g=255;b=39}
+  else{var f=(t-.66)/.34;r=252;g=255-f*180|0;b=39+f*20|0}
+  return'rgb('+r+','+g+','+b+')';
+}
+
+/* ===== viridis ===== */
+var VIR=[[68,1,84],[72,36,117],[65,68,135],[53,95,141],[42,120,142],[33,145,140],[34,168,132],[53,191,113],[94,211,81],[163,223,36],[253,231,37]];
+function vir(t,a){
+  t=Math.max(0,Math.min(1,t));
+  var idx=t*(VIR.length-1),i=Math.floor(idx),f=idx-i;
+  var A=VIR[Math.min(i,VIR.length-1)],B=VIR[Math.min(i+1,VIR.length-1)];
+  var r=A[0]+f*(B[0]-A[0])|0,g=A[1]+f*(B[1]-A[1])|0,b=A[2]+f*(B[2]-A[2])|0;
+  return a!=null?'rgba('+r+','+g+','+b+','+a+')':'rgb('+r+','+g+','+b+')';
+}
+
+/* ===== drawing helpers ===== */
+function drawBeam(ctx,tf,cx,cy,ux,uy,lx,ly,fill,stk,sec,si,strain,kap){
+  var N=cx.length,p,q,i;
+  if(strain&&kap){
+    var km=0;for(i=0;i<kap.length;i++)if(Math.abs(kap[i])>km)km=Math.abs(kap[i]);
+    if(km<1e-10)km=1;
+    for(i=0;i<N-1;i++){
+      ctx.fillStyle=hc(Math.abs(kap[i])/km);
+      ctx.beginPath();p=tf(ux[i],uy[i]);ctx.moveTo(p[0],p[1]);
+      p=tf(ux[i+1],uy[i+1]);ctx.lineTo(p[0],p[1]);
+      p=tf(lx[i+1],ly[i+1]);ctx.lineTo(p[0],p[1]);
+      p=tf(lx[i],ly[i]);ctx.lineTo(p[0],p[1]);
+      ctx.closePath();ctx.fill();
+    }
+  }else{
+    ctx.fillStyle=fill;ctx.beginPath();
+    p=tf(ux[0],uy[0]);ctx.moveTo(p[0],p[1]);
+    for(i=1;i<N;i++){p=tf(ux[i],uy[i]);ctx.lineTo(p[0],p[1])}
+    for(i=N-1;i>=0;i--){p=tf(lx[i],ly[i]);ctx.lineTo(p[0],p[1])}
+    ctx.closePath();ctx.fill();
+  }
+  ctx.strokeStyle=stk;ctx.lineWidth=2;
+  ctx.beginPath();p=tf(ux[0],uy[0]);ctx.moveTo(p[0],p[1]);
+  for(i=1;i<N;i++){p=tf(ux[i],uy[i]);ctx.lineTo(p[0],p[1])}ctx.stroke();
+  ctx.beginPath();p=tf(lx[0],ly[0]);ctx.moveTo(p[0],p[1]);
+  for(i=1;i<N;i++){p=tf(lx[i],ly[i]);ctx.lineTo(p[0],p[1])}ctx.stroke();
+  ctx.beginPath();p=tf(ux[0],uy[0]);ctx.moveTo(p[0],p[1]);q=tf(lx[0],ly[0]);ctx.lineTo(q[0],q[1]);ctx.stroke();
+  ctx.beginPath();p=tf(ux[N-1],uy[N-1]);ctx.moveTo(p[0],p[1]);q=tf(lx[N-1],ly[N-1]);ctx.lineTo(q[0],q[1]);ctx.stroke();
+  ctx.save();ctx.setLineDash([4,4]);ctx.lineWidth=1;ctx.strokeStyle=stk;ctx.globalAlpha=.4;
+  ctx.beginPath();p=tf(cx[0],cy[0]);ctx.moveTo(p[0],p[1]);
+  for(i=1;i<N;i++){p=tf(cx[i],cy[i]);ctx.lineTo(p[0],p[1])}ctx.stroke();ctx.restore();
+  if(sec){
+    ctx.save();ctx.strokeStyle=stk;ctx.lineWidth=1;ctx.globalAlpha=.5;
+    for(i=0;i<N;i+=si){ctx.beginPath();p=tf(ux[i],uy[i]);ctx.moveTo(p[0],p[1]);
+      q=tf(lx[i],ly[i]);ctx.lineTo(q[0],q[1]);ctx.stroke()}ctx.restore();
+  }
+}
+
+function drawFix(ctx,tf,x,y0,y1){
+  ctx.save();
+  var p1=tf(x-.14,y0),p2=tf(x,y1);
+  ctx.fillStyle='rgba(128,128,128,.12)';
+  ctx.fillRect(p1[0],Math.min(p1[1],p2[1]),p2[0]-p1[0],Math.abs(p2[1]-p1[1]));
+  ctx.strokeStyle='rgba(100,100,100,.3)';ctx.lineWidth=1;
+  var top=Math.min(p1[1],p2[1]),bot=Math.max(p1[1],p2[1]);
+  for(var y=top;y<bot;y+=9){ctx.beginPath();ctx.moveTo(p1[0],y);ctx.lineTo(p1[0]+9,y+9);ctx.stroke()}
+  ctx.strokeStyle=tc();ctx.lineWidth=2.5;
+  var a=tf(x,y0),b=tf(x,y1);
+  ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+  ctx.restore();
+}
+
+function drawArr(ctx,tf,x1,y1,x2,y2,col,lab,lx,ly){
+  var a=tf(x1,y1),b=tf(x2,y2),dx=b[0]-a[0],dy=b[1]-a[1];
+  var len=Math.sqrt(dx*dx+dy*dy)||1,ux=dx/len,uy=dy/len;
+  ctx.save();ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(b[0],b[1]);
+  ctx.lineTo(b[0]-10*ux+4*uy,b[1]-10*uy-4*ux);
+  ctx.lineTo(b[0]-10*ux-4*uy,b[1]-10*uy+4*ux);ctx.closePath();ctx.fill();
+  if(lab){var p=tf(lx!=null?lx:x2,ly!=null?ly:y2);
+    ctx.font='bold 14px system-ui';ctx.fillText(lab,p[0]+5,p[1]-2)}
+  ctx.restore();
+}
+
+function drawTri(ctx,tf,x,y){
+  var p=tf(x,y),s=13;
+  ctx.save();ctx.strokeStyle=tc();ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(p[0]-s,p[1]+s*1.2);ctx.lineTo(p[0]+s,p[1]+s*1.2);ctx.closePath();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(p[0]-s*1.3,p[1]+s*1.2);ctx.lineTo(p[0]+s*1.3,p[1]+s*1.2);ctx.stroke();
+  ctx.restore();
+}
+
+/* ===== Tab 1: Cantilever ===== */
+var L1=2,H1=.5;
+function elastica(al){
+  var N=50,tm=al*1.45,ds=L1/N;
+  var cx=[0],cy=[0],th=[0],kp=[];
+  for(var i=1;i<=N;i++){var xi=i/N;th.push(tm*(2*xi-xi*xi))}
+  for(var i=0;i<=N;i++){var xi=i/N;kp.push(tm*2*(1-xi)/L1)}
+  for(var i=0;i<N;i++){var m=(th[i]+th[i+1])/2;cx.push(cx[i]+ds*Math.cos(m));cy.push(cy[i]-ds*Math.sin(m))}
+  var ux=[],uy=[],lx=[],ly=[];
+  for(var i=0;i<=N;i++){var s=Math.sin(th[i]),c=Math.cos(th[i]);
+    ux.push(cx[i]+H1/2*s);uy.push(cy[i]+H1/2*c);
+    lx.push(cx[i]-H1/2*s);ly.push(cy[i]-H1/2*c)}
+  return{cx:cx,cy:cy,ux:ux,uy:uy,lx:lx,ly:ly,kp:kp,th:th};
+}
+
+function d1(){
+  var S=su('c1'),ctx=S.ctx,w=S.w,h=S.h;
+  var al=document.getElementById('sl1').value/100;
+  var sR=document.getElementById('k1r').checked;
+  var sS=document.getElementById('k1s').checked;
+  var sC=document.getElementById('k1c').checked;
+  var bm=elastica(al),N=bm.cx.length;
+  var tf=XF(-.4,2.7,-1.9,.85,w,h);
+  ctx.clearRect(0,0,w,h);
+  if(sR){ctx.save();ctx.setLineDash([6,4]);ctx.strokeStyle='rgba(150,150,150,.35)';ctx.lineWidth=1;
+    var a=tf(0,.25),b=tf(2,.25);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+    a=tf(0,-.25);b=tf(2,-.25);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+    ctx.setLineDash([3,5]);ctx.strokeStyle='rgba(150,150,150,.2)';
+    a=tf(0,0);b=tf(2,0);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.restore()}
+  drawFix(ctx,tf,0,-1.9,.85);
+  drawBeam(ctx,tf,bm.cx,bm.cy,bm.ux,bm.uy,bm.lx,bm.ly,'rgba(55,138,221,.28)','#2668a8',sS,5,sC,bm.kp);
+  if(al>.01){var tx=bm.cx[N-1],ty=bm.cy[N-1];
+    drawArr(ctx,tf,tx,ty+.35,tx,ty-.05,'#E24B4A','F',tx+.05,ty-.1)}
+  drawArr(ctx,tf,2.45,.55,2.45,.05,'#C0392B','g',2.5,.3);
+  var uy=-bm.cy[N-1],ux2=L1-bm.cx[N-1],km=0;
+  for(var i=0;i<bm.kp.length;i++)if(bm.kp[i]>km)km=bm.kp[i];
+  document.getElementById('r1').innerHTML=
+    '末端挠度 u<sub>y</sub> = '+uy.toFixed(3)+' m &nbsp;|&nbsp; 末端缩短 u<sub>x</sub> = '+ux2.toFixed(3)+' m &nbsp;|&nbsp; 最大曲率 κ = '+km.toFixed(3)+' m<sup>−1</sup>';
+}
+
+/* ===== Tab 2: Modal vibration ===== */
+var MODES=[
+  {n:1,w:105.15,t:'1st bending',s:'b'},
+  {n:1,w:281.37,t:'1st axial',s:'a'},
+  {n:1,w:1012.36,t:'2nd axial',s:'a'},
+  {n:2,w:1382.33,t:'2nd bending',s:'b'},
+  {n:1,w:1766.99,t:'shear',s:'sh'},
+  {n:3,w:1896.70,t:'3rd bending',s:'b'},
+  {n:1,w:3090.98,t:'1st thickness',s:'t'},
+  {n:2,w:3090.98,t:'1st thickness (deg.)',s:'t'},
+  {n:2,w:4887.26,t:'2nd thickness',s:'t'}
+];
+var L2=2,H2=.4,E2=1e9,rho2=7850,nu2=.3;
+var I2=.4*Math.pow(.4,3)/12,A2=.16;
+var G2v=E2/(2*(1+nu2)),ks2=10*(1+nu2)/(12+11*nu2);
+var EIkGA=E2*I2/(ks2*G2v*A2);
+
+function Rn(n){return 1/(1+Math.pow(n*Math.PI/L2,2)*EIkGA)}
+
+function sM(i,b){m2=i;document.querySelectorAll('.md').forEach(function(x){x.classList.remove('on')});b.classList.add('on')}
+
+function d2(){
+  var S=su('c2'),ctx=S.ctx,w=S.w,h=S.h;
+  var mode=MODES[m2],N=60,amp=.25;
+  var sv=Math.sin(tm2*3);
+  ctx.clearRect(0,0,w,h);
+  var tf=XF(-.4,2.6,-.85,.85,w,h);
+  ctx.save();ctx.setLineDash([6,4]);ctx.strokeStyle='rgba(150,150,150,.3)';ctx.lineWidth=1;
+  var a=tf(0,H2/2),b=tf(L2,H2/2);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+  a=tf(0,-H2/2);b=tf(L2,-H2/2);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.restore();
+
+  var cx=[],cy=[],ux=[],uy=[],lx=[],ly=[];
+  if(mode.s==='b'){
+    var n=mode.n,R=Rn(n);
+    for(var i=0;i<=N;i++){
+      var x=i/N*L2,xi=x/L2;
+      var wv=amp*Math.sin(n*Math.PI*xi)*sv;
+      var phi=R*amp*n*Math.PI/L2*Math.cos(n*Math.PI*xi)*sv;
+      cx.push(x);cy.push(wv);
+      ux.push(x+H2/2*Math.sin(phi));uy.push(wv+H2/2*Math.cos(phi));
+      lx.push(x-H2/2*Math.sin(phi));ly.push(wv-H2/2*Math.cos(phi));
+    }
+    /* EB comparison lines */
+    ctx.save();ctx.setLineDash([3,3]);ctx.strokeStyle='rgba(226,75,74,.45)';ctx.lineWidth=1;
+    for(var i=0;i<=N;i+=10){
+      var x=i/N*L2,xi=x/L2;
+      var wv=amp*Math.sin(n*Math.PI*xi)*sv;
+      var slope=amp*n*Math.PI/L2*Math.cos(n*Math.PI*xi)*sv;
+      var a2=tf(x+H2/2*Math.sin(slope),wv+H2/2*Math.cos(slope));
+      var b2=tf(x-H2/2*Math.sin(slope),wv-H2/2*Math.cos(slope));
+      ctx.beginPath();ctx.moveTo(a2[0],a2[1]);ctx.lineTo(b2[0],b2[1]);ctx.stroke();
+    }
+    ctx.restore();
+  }else if(mode.s==='a'){
+    var aa=.06;
+    for(var i=0;i<=N;i++){
+      var x0=i/N*L2,u=aa*Math.sin(mode.n*Math.PI*x0/L2)*sv;
+      cx.push(x0+u);cy.push(0);ux.push(x0+u);uy.push(H2/2);lx.push(x0+u);ly.push(-H2/2);
+    }
+  }else if(mode.s==='sh'){
+    /* shear mode: cross-sections tilt without bending */
+    var sa=.12;
+    for(var i=0;i<=N;i++){
+      var x=i/N*L2,xi=x/L2;
+      var phi=sa*Math.sin(Math.PI*xi)*sv;
+      cx.push(x);cy.push(0);
+      ux.push(x+H2/2*Math.sin(phi));uy.push(H2/2*Math.cos(phi));
+      lx.push(x-H2/2*Math.sin(phi));ly.push(-H2/2*Math.cos(phi));
+    }
+  }else{
+    var ta=.07;
+    for(var i=0;i<=N;i++){
+      var x=i/N*L2,dh=ta*Math.sin(Math.PI*x/L2)*sv;
+      cx.push(x);cy.push(0);ux.push(x);uy.push(H2/2+dh);lx.push(x);ly.push(-H2/2-dh);
+    }
+  }
+  drawBeam(ctx,tf,cx,cy,ux,uy,lx,ly,'rgba(55,138,221,.28)','#2668a8',true,5,false,null);
+  var triY=mode.s==='b'?-H2/2-amp*1.1-.02:-H2/2-.12;
+  drawTri(ctx,tf,0,triY);
+  drawTri(ctx,tf,L2,triY);
+
+  if(mode.s==='b'){
+    var R2=Rn(mode.n);
+    ctx.save();ctx.font='11px system-ui';ctx.fillStyle='rgba(226,75,74,.7)';
+    var lp=tf(L2+.12,.6);ctx.fillText('--- Euler-Bernoulli',lp[0],lp[1]);
+    ctx.fillStyle='#2668a8';lp=tf(L2+.12,.5);ctx.fillText('— Timoshenko',lp[0],lp[1]);ctx.restore();
+  }
+  var Rv=mode.s==='b'?Rn(mode.n):1;
+  var info='<b>Mode '+(m2+1)+':</b> ω = '+mode.w.toFixed(2)+' rad/s &nbsp;|&nbsp; '+mode.t;
+  if(mode.s==='b')info+=' &nbsp;|&nbsp; Timoshenko旋转系数 R = '+Rv.toFixed(3)+' (剪切效应 '+((1-Rv)*100).toFixed(1)+'%)';
+  else if(mode.s==='a')info+=' &nbsp;|&nbsp; 梁沿轴线伸缩振动 (无横向位移)';
+  else if(mode.s==='sh')info+=' &nbsp;|&nbsp; 纯剪切: 截面相对轴线倾斜';
+  else if(mode.s==='t')info+=' &nbsp;|&nbsp; 截面厚度方向膨胀/收缩';
+  document.getElementById('r2').innerHTML=info;
+}
+
+/* ===== Tab 3: Poisson locking ===== */
+var REF=.7106;
+var LD={1:{s:.560,e:.685,r:.688},2:{s:.623,e:.708,r:.708},4:{s:.646,e:.714,r:.710},8:{s:.661,e:.715,r:.711}};
+
+function sN(n,b){ne3=n;document.querySelectorAll('.nb').forEach(function(x){x.classList.remove('on')});b.classList.add('on');d3()}
+
+function elastS(al,L,H){
+  var N=40,tm=al*1.45,ds=L/N;
+  var cx=[0],cy=[0],th=[];
+  for(var i=0;i<=N;i++)th.push(tm*(2*i/N-Math.pow(i/N,2)));
+  for(var i=0;i<N;i++){var m=(th[i]+th[i+1])/2;cx.push(cx[i]+ds*Math.cos(m));cy.push(cy[i]-ds*Math.sin(m))}
+  var ux=[],uy=[],lx=[],ly=[];
+  for(var i=0;i<=N;i++){var s=Math.sin(th[i]),c=Math.cos(th[i]);
+    ux.push(cx[i]+H/2*s);uy.push(cy[i]+H/2*c);lx.push(cx[i]-H/2*s);ly.push(cy[i]-H/2*c)}
+  return{cx:cx,cy:cy,ux:ux,uy:uy,lx:lx,ly:ly};
+}
+
+function d3(){
+  var S=su('c3'),ctx=S.ctx,w=S.w,h=S.h;
+  ctx.clearRect(0,0,w,h);
+  var d=LD[ne3],names=['Standard CM','Enhanced CM','RSVQ'],vals=[d.s,d.e,d.r];
+  var cols=['#E24B4A','#378ADD','#27AE60'];
+  var rh=h/3;
+  for(var r=0;r<3;r++){
+    var yo=r*rh,al=vals[r]/REF*.7;
+    var sx=w*.78/2.8,ox=w*.15;
+    var tf2=function(ox2,yo2,sx2){return function(x,y){return[ox2+x*sx2,yo2+rh*.42-y*sx2]}}(ox,yo,sx);
+    if(r>0){ctx.strokeStyle='rgba(180,180,180,.25)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,yo);ctx.lineTo(w,yo);ctx.stroke()}
+    ctx.save();ctx.font='bold 13px system-ui';ctx.fillStyle=cols[r];ctx.fillText(names[r],8,yo+22);ctx.restore();
+    /* ref */
+    ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='rgba(150,150,150,.3)';ctx.lineWidth=1;
+    var a=tf2(0,.2),b=tf2(2,.2);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+    a=tf2(0,-.2);b=tf2(2,-.2);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.restore();
+    /* beam */
+    var bm=elastS(al,2,.4);
+    drawBeam(ctx,tf2,bm.cx,bm.cy,bm.ux,bm.uy,bm.lx,bm.ly,cols[r]+'30',cols[r],true,8,false,null);
+    /* fixed */
+    ctx.save();ctx.strokeStyle=tc();ctx.lineWidth=2.5;
+    a=tf2(0,-.6);b=tf2(0,.5);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.restore();
+    /* values */
+    var err=((vals[r]-REF)/REF*100);
+    ctx.save();ctx.font='12px "Courier New",monospace';ctx.fillStyle=tc();
+    ctx.fillText('uy = '+vals[r].toFixed(4)+' m',w-210,yo+22);
+    ctx.fillStyle=Math.abs(err)>2?'#E24B4A':'#27AE60';ctx.font='bold 12px "Courier New",monospace';
+    ctx.fillText('err = '+(err>0?'+':'')+err.toFixed(1)+'%',w-210,yo+42);ctx.restore();
+  }
+  /* table */
+  var tb=document.getElementById('tb3');
+  tb.innerHTML='<tr><th>公式</th><th>u<sub>y</sub> (m)</th><th>误差</th><th>Poisson锁定?</th></tr>'+
+    names.map(function(n,i){var err=((vals[i]-REF)/REF*100);
+      return'<tr><td><b style="color:'+cols[i]+'">'+n+'</b></td><td>'+vals[i].toFixed(4)+'</td><td class="'+(Math.abs(err)>2?'eb':'eg')+'">'+(err>0?'+':'')+err.toFixed(1)+'%</td><td>'+(Math.abs(err)>2?'❌ 锁定':'✅ 无锁定')+'</td></tr>'}).join('');
+}
+
+/* ===== Tab 4: Pendulum ===== */
+var L4=2,H4=.4,NS=12,SL=L4/NS;
+
+function rsP(){
+  pp=[];po=[];ptr=[];
+  for(var i=0;i<=NS;i++){pp.push({x:i*SL,y:0});po.push({x:i*SL,y:0})}
+  pt=0;prun=false;
+  document.getElementById('b4').textContent='▶ 播放';
+  document.getElementById('r4').textContent='t = 0.000 s';
+  if(at==='t4')d4();
+}
+
+function tgP(){prun=!prun;document.getElementById('b4').textContent=prun?'⏸ 暂停':'▶ 播放'}
+
+function stP(dt){
+  var g=9.81,damp=.9992;
+  for(var i=1;i<=NS;i++){
+    var vx=(pp[i].x-po[i].x)*damp,vy=(pp[i].y-po[i].y)*damp;
+    po[i]={x:pp[i].x,y:pp[i].y};
+    pp[i].x+=vx;pp[i].y+=vy-g*dt*dt;
+  }
+  for(var it=0;it<15;it++){
+    pp[0]={x:0,y:0};
+    for(var i=0;i<NS;i++){
+      var dx=pp[i+1].x-pp[i].x,dy=pp[i+1].y-pp[i].y;
+      var dist=Math.sqrt(dx*dx+dy*dy)||1e-10,df=(dist-SL)/dist*.5;
+      if(i>0){pp[i].x+=dx*df;pp[i].y+=dy*df}
+      pp[i+1].x-=dx*df;pp[i+1].y-=dy*df;
+    }
+    var st=.35;
+    for(var i=1;i<NS;i++){
+      var mx=(pp[i-1].x+pp[i+1].x)/2,my=(pp[i-1].y+pp[i+1].y)/2;
+      pp[i].x+=(mx-pp[i].x)*st;pp[i].y+=(my-pp[i].y)*st;
+    }
+  }
+  pp[0]={x:0,y:0};
+}
+
+function d4(){
+  var S=su('c4'),ctx=S.ctx,w=S.w,h=S.h;
+  ctx.clearRect(0,0,w,h);
+  if(!pp)rsP();
+  var tf=XF(-.4,2.7,-2.6,.6,w,h);
+  var N2=pp.length,cx2=[],cy2=[],ux2=[],uy2=[],lx2=[],ly2=[];
+  for(var i=0;i<N2;i++){
+    cx2.push(pp[i].x);cy2.push(pp[i].y);
+    var tx,ty;
+    if(i===0){tx=pp[1].x-pp[0].x;ty=pp[1].y-pp[0].y}
+    else if(i===N2-1){tx=pp[N2-1].x-pp[N2-2].x;ty=pp[N2-1].y-pp[N2-2].y}
+    else{tx=pp[i+1].x-pp[i-1].x;ty=pp[i+1].y-pp[i-1].y}
+    var ln=Math.sqrt(tx*tx+ty*ty)||1;tx/=ln;ty/=ln;
+    var nx=-ty,ny=tx;
+    ux2.push(pp[i].x+H4/2*nx);uy2.push(pp[i].y+H4/2*ny);
+    lx2.push(pp[i].x-H4/2*nx);ly2.push(pp[i].y-H4/2*ny);
+  }
+  var tF=Math.min(pt/3,1),col=vir(tF),colA=vir(tF,.3);
+  /* ref */
+  ctx.save();ctx.setLineDash([6,4]);ctx.strokeStyle='rgba(150,150,150,.25)';ctx.lineWidth=1;
+  var a=tf(0,0),b=tf(L4,0);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.restore();
+  /* trail */
+  if(ptr.length>1){
+    var tw=60,st2=Math.max(0,ptr.length-tw);
+    for(var j=st2;j<ptr.length-1;j++){
+      var fr=(j-st2)/(ptr.length-st2);
+      ctx.strokeStyle='rgba(231,76,60,'+(fr*.6).toFixed(2)+')';ctx.lineWidth=1.5;
+      a=tf(ptr[j].x,ptr[j].y);b=tf(ptr[j+1].x,ptr[j+1].y);
+      ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+    }
+  }
+  /* beam */
+  drawBeam(ctx,tf,cx2,cy2,ux2,uy2,lx2,ly2,colA,col,true,3,false,null);
+  drawFix(ctx,tf,0,-2.6,.6);
+  drawArr(ctx,tf,2.45,.35,2.45,-.15,'#C0392B','g',2.5,.1);
+  /* tip */
+  var tp=tf(pp[N2-1].x,pp[N2-1].y);
+  ctx.beginPath();ctx.arc(tp[0],tp[1],5,0,2*Math.PI);ctx.fillStyle='#E24B4A';ctx.fill();
+  document.getElementById('r4').textContent='t = '+pt.toFixed(3)+' s';
+}
+
+/* ===== animation ===== */
+function anim(){
+  if(at==='t2'){if(!pa2)tm2+=.016*sp2;d2()}
+  else if(at==='t4'){
+    if(prun){for(var i=0;i<8;i++)stP(.002);pt+=.016;
+      ptr.push({x:pp[NS].x,y:pp[NS].y});if(ptr.length>200)ptr.shift()}
+    d4();
+  }else{aid=null;return}
+  aid=requestAnimationFrame(anim);
+}
+
+/* ===== tab switch ===== */
+function sw(id,btn){
+  if(aid){cancelAnimationFrame(aid);aid=null}
+  document.querySelectorAll('.tc').forEach(function(e){e.style.display='none'});
+  document.getElementById(id).style.display='block';
+  document.querySelectorAll('.tb').forEach(function(b){b.classList.remove('on')});
+  btn.classList.add('on');
+  at=id;
+  if(id==='t1')d1();
+  else if(id==='t2'){aid=requestAnimationFrame(anim)}
+  else if(id==='t3')d3();
+  else if(id==='t4'){if(!pp)rsP();aid=requestAnimationFrame(anim)}
+}
+
+/* ===== init ===== */
+window.addEventListener('resize',function(){if(at==='t1')d1();if(at==='t3')d3()});
+d1();
+</script>
+</body>
+</html>
